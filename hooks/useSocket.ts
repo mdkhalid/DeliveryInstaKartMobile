@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useRef } from 'react';
-import { getSocket, disconnectSocket, onOrderUpdate, onDeliveryLocationUpdate, onDeliveryAssigned } from '@/lib/socket';
+import { getSocket, onOrderUpdate, onDeliveryAssigned, onDeliveryCancelled } from '@/lib/socket';
 import { useAuthStore } from '@/stores';
 
 export function useSocket() {
@@ -18,22 +18,16 @@ export function useSocket() {
       }
     })();
 
+    // Do not disconnect on unmount: the socket is a shared singleton.
+    // It is disconnected on logout via authStore.
     return () => {
       mounted = false;
-      disconnectSocket();
     };
   }, [isAuthenticated]);
 
   const subscribeOrderUpdates = useCallback(
     (callback: (data: Record<string, unknown>) => void) => {
       return onOrderUpdate(callback);
-    },
-    []
-  );
-
-  const subscribeDeliveryTracking = useCallback(
-    (callback: (data: Record<string, unknown>) => void) => {
-      return onDeliveryLocationUpdate(callback);
     },
     []
   );
@@ -45,9 +39,16 @@ export function useSocket() {
     []
   );
 
+  const subscribeDeliveryCancelled = useCallback(
+    (callback: (data: Record<string, unknown>) => void) => {
+      return onDeliveryCancelled(callback);
+    },
+    []
+  );
+
   return {
     subscribeOrderUpdates,
-    subscribeDeliveryTracking,
     subscribeDeliveryAssigned,
+    subscribeDeliveryCancelled,
   };
 }

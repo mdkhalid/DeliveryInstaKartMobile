@@ -1,26 +1,43 @@
 import React, { useEffect, useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useAgentStore } from '@/stores';
 import { useBackgroundLocation } from '@/hooks/useBackgroundLocation';
+import { useSocket } from '@/hooks';
 import { Colors } from '@/constants/colors';
 import { Layout } from '@/constants/layout';
 import { Card, Badge } from '@/components/ui';
-import { formatCurrency, formatDate, getAssignmentStatusLabel, getAssignmentStatusColor } from '@/lib/utils';
+import { formatCurrency, getAssignmentStatusLabel, getAssignmentStatusColor } from '@/lib/utils';
 
 export default function DashboardScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
   const { profile, stats, isOnline, activeAssignment, fetchProfile, fetchStats, fetchAssignments, toggleOnline, isLoading } = useAgentStore();
-  const { startTracking, stopTracking } = useBackgroundLocation();
+  useBackgroundLocation();
+  const { subscribeDeliveryAssigned, subscribeDeliveryCancelled } = useSocket();
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
     await Promise.all([fetchProfile(), fetchStats(), fetchAssignments()]);
-  }, []);
+  }, [fetchProfile, fetchStats, fetchAssignments]);
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadData(); }, [loadData]);
+
+  // Live assignment events: alert on new assignment, refresh on cancel.
+  useEffect(() => {
+    const unsubAssigned = subscribeDeliveryAssigned(() => {
+      loadData();
+      Alert.alert('New Delivery Assigned', 'A new delivery is waiting for you.', [
+        { text: 'Later', style: 'cancel' },
+        { text: 'View', onPress: () => router.push('/(main)/deliveries') },
+      ]);
+    });
+    const unsubCancelled = subscribeDeliveryCancelled(() => {
+      loadData();
+    });
+    return () => { unsubAssigned(); unsubCancelled(); };
+  }, [subscribeDeliveryAssigned, subscribeDeliveryCancelled, loadData, router]);
 
   const onRefresh = async () => {
     setRefreshing(true);

@@ -17,7 +17,7 @@ export default function Index() {
     } else {
       router.replace('/(auth)/login');
     }
-  }, [isInitialized, isAuthenticated]);
+  }, [isInitialized, isAuthenticated, router]);
 
   return (
     <View style={styles.container}>

@@ -27,7 +27,7 @@ export default function RootLayout() {
       }
     }
     prepare();
-  }, [fontsLoaded]);
+  }, [fontsLoaded, initializeAuth]);
 
   if (!fontsLoaded) return null;
 
