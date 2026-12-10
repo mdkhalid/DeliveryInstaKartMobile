@@ -104,6 +104,7 @@ export default function ActiveDeliveryScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
 
   // ─── Fetch order data ───
   const fetchData = useCallback(async () => {
@@ -112,13 +113,14 @@ export default function ActiveDeliveryScreen() {
       const { data } = await orderAPI.detail(orderId);
       const ord = data.data as Order;
       setOrder(ord);
+      setFetchError(false);
 
       if (ord.deliveryAssignment) {
         setAssignmentId(ord.deliveryAssignment.id);
         setStatus(ord.deliveryAssignment.status);
       }
     } catch {
-      // silent
+      setFetchError(true);
     } finally {
       setIsLoading(false);
     }
@@ -165,12 +167,6 @@ export default function ActiveDeliveryScreen() {
   const isActive = !isDelivered && !isFailed;
 
   // ─── Determine current destination based on status ───
-  const currentDestination = useMemo(() => {
-    if (isAssigned) return storeLocation; // Going to pickup
-    if (isPickedUp || isInTransit) return customerLocation; // Going to drop
-    return null;
-  }, [isAssigned, isPickedUp, isInTransit, storeLocation, customerLocation]);
-
   // ─── Fit map to show route ───
   const fitToPoints = useCallback(() => {
     if (!mapRef.current) return;
@@ -224,7 +220,7 @@ export default function ActiveDeliveryScreen() {
               await deliveryAPI.updateAssignmentStatus(assignmentId, newStatus);
               setStatus(newStatus);
               Alert.alert('Success', `Status updated to ${actionLabel}`);
-            } catch (error) {
+            } catch {
               Alert.alert('Error', 'Failed to update status. Please try again.');
             } finally {
               setIsUpdating(false);
@@ -249,11 +245,23 @@ export default function ActiveDeliveryScreen() {
   if (!order) {
     return (
       <View style={styles.center}>
-        <Ionicons name="alert-circle-outline" size={64} color={Colors.textTertiary} />
-        <Text style={styles.emptyTitle}>Order not found</Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
+        <Ionicons
+          name={fetchError ? 'cloud-offline-outline' : 'alert-circle-outline'}
+          size={64}
+          color={Colors.textTertiary}
+        />
+        <Text style={styles.emptyTitle}>
+          {fetchError ? 'Could not load delivery' : 'Order not found'}
+        </Text>
+        {fetchError ? (
+          <TouchableOpacity onPress={fetchData} style={styles.backButton}>
+            <Text style={styles.backButtonText}>Try Again</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Text style={styles.backButtonText}>Go Back</Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   }

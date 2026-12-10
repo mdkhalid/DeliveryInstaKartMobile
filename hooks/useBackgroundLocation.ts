@@ -31,14 +31,6 @@ export function useBackgroundLocation() {
     }
   }, [isOnline, startTracking, stopTracking]);
 
-  // ─── Cleanup on unmount ───
-  useEffect(() => {
-    return () => {
-      stopBackgroundLocationTracking();
-      setIsActive(false);
-    };
-  }, []);
-
   // ─── Check status on mount ───
   useEffect(() => {
     (async () => {
