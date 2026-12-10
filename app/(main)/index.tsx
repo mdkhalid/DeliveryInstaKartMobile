@@ -13,7 +13,7 @@ import { formatCurrency, getAssignmentStatusLabel, getAssignmentStatusColor } fr
 export default function DashboardScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
-  const { profile, stats, isOnline, activeAssignment, fetchProfile, fetchStats, fetchAssignments, toggleOnline, isLoading } = useAgentStore();
+  const { profile, stats, isOnline, activeAssignment, fetchProfile, fetchStats, fetchAssignments, toggleOnline, isMutating } = useAgentStore();
   useBackgroundLocation();
   const { subscribeDeliveryAssigned, subscribeDeliveryCancelled } = useSocket();
   const [refreshing, setRefreshing] = useState(false);
@@ -64,7 +64,7 @@ export default function DashboardScreen() {
         <TouchableOpacity
           style={[styles.onlineToggle, isOnline && styles.onlineToggleActive]}
           onPress={handleToggleOnline}
-          disabled={isLoading}
+          disabled={isMutating}
         >
           <View style={[styles.onlineDot, isOnline && styles.onlineDotActive]} />
           <Text style={[styles.onlineText, isOnline && styles.onlineTextActive]}>

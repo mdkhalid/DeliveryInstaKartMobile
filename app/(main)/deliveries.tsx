@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAgentStore } from '@/stores';
@@ -13,7 +13,7 @@ type Tab = 'active' | 'pending' | 'completed';
 
 export default function DeliveriesScreen() {
   const router = useRouter();
-  const { assignments, fetchAssignments, updateAssignmentStatus, isLoading } = useAgentStore();
+  const { assignments, fetchAssignments, updateAssignmentStatus, isLoading, isMutating, error } = useAgentStore();
   const [activeTab, setActiveTab] = useState<Tab>('active');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -33,34 +33,34 @@ export default function DeliveriesScreen() {
     return assignments.filter((a) => {
       if (activeTab === 'active') return a.status === AssignmentStatus.PICKED_UP || a.status === AssignmentStatus.IN_TRANSIT;
       if (activeTab === 'pending') return a.status === AssignmentStatus.ASSIGNED;
-      return a.status === AssignmentStatus.DELIVERED || a.status === AssignmentStatus.FAILED;
+      return a.status === AssignmentStatus.DELIVERED;
     });
   }, [assignments, activeTab]);
 
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleAccept = useCallback(async (id: string) => {
     try {
-      setError(null);
+      setActionError(null);
       await updateAssignmentStatus(id, AssignmentStatus.PICKED_UP);
     } catch {
-      setError('Failed to accept delivery. Please try again.');
+      setActionError('Failed to accept delivery. Please try again.');
     }
   }, [updateAssignmentStatus]);
 
   const handleDecline = useCallback(async (id: string) => {
     try {
-      setError(null);
+      setActionError(null);
       await updateAssignmentStatus(id, AssignmentStatus.FAILED, 'Declined by agent');
     } catch {
-      setError('Failed to decline delivery. Please try again.');
+      setActionError('Failed to decline delivery. Please try again.');
     }
   }, [updateAssignmentStatus]);
 
   const tabs = useMemo((): { key: Tab; label: string; count: number }[] => [
     { key: 'active', label: 'Active', count: assignments.filter((a) => a.status === AssignmentStatus.PICKED_UP || a.status === AssignmentStatus.IN_TRANSIT).length },
     { key: 'pending', label: 'Pending', count: assignments.filter((a) => a.status === AssignmentStatus.ASSIGNED).length },
-    { key: 'completed', label: 'Completed', count: assignments.filter((a) => a.status === AssignmentStatus.DELIVERED || a.status === AssignmentStatus.FAILED).length },
+    { key: 'completed', label: 'Completed', count: assignments.filter((a) => a.status === AssignmentStatus.DELIVERED).length },
   ], [assignments]);
 
   const renderAssignment = useCallback(({ item }: { item: DeliveryAssignment }) => (
@@ -119,7 +119,7 @@ export default function DeliveriesScreen() {
             onPress={() => handleAccept(item.id)}
             size="sm"
             fullWidth={false}
-            loading={isLoading}
+            loading={isMutating}
           />
         </View>
       )}
@@ -132,7 +132,7 @@ export default function DeliveriesScreen() {
         />
       ) : null}
     </Card>
-  ), [handleAccept, handleDecline, isLoading, router]);
+  ), [handleAccept, handleDecline, isMutating, router]);
 
   return (
     <View style={styles.container}>
@@ -158,12 +158,21 @@ export default function DeliveriesScreen() {
         ))}
       </View>
 
-      {/* Error Banner */}
+      {/* Error Banners */}
       {error && (
         <View style={styles.errorBanner}>
           <Ionicons name="alert-circle" size={16} color={Colors.error} />
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => setError(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity onPress={() => fetchAssignments()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {actionError && (
+        <View style={styles.errorBanner}>
+          <Ionicons name="alert-circle" size={16} color={Colors.error} />
+          <Text style={styles.errorText}>{actionError}</Text>
+          <TouchableOpacity onPress={() => setActionError(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="close" size={16} color={Colors.error} />
           </TouchableOpacity>
         </View>
@@ -177,11 +186,17 @@ export default function DeliveriesScreen() {
         renderItem={renderAssignment}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="bicycle-outline"
-            title={`No ${activeTab} deliveries`}
-            description={activeTab === 'pending' ? 'New assignments will appear here' : `You have no ${activeTab} deliveries`}
-          />
+          isLoading && assignments.length === 0 ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={Colors.primary} />
+            </View>
+          ) : (
+            <EmptyState
+              icon="bicycle-outline"
+              title={`No ${activeTab} deliveries`}
+              description={activeTab === 'pending' ? 'New assignments will appear here' : `You have no ${activeTab} deliveries`}
+            />
+          )
         }
       />
     </View>
@@ -248,4 +263,8 @@ const styles = StyleSheet.create({
   errorText: {
     flex: 1, fontSize: Layout.font.sm, color: Colors.error, fontWeight: '500',
   },
+  retryText: {
+    fontSize: Layout.font.sm, color: Colors.error, fontWeight: '700',
+  },
+  loadingContainer: { paddingVertical: Layout.spacing.xxxl, alignItems: 'center' },
 });

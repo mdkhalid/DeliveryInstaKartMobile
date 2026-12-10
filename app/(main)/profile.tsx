@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useAgentStore } from '@/stores';
 import { Colors } from '@/constants/colors';
@@ -11,19 +11,19 @@ import { formatCurrency } from '@/lib/utils';
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, logout } = useAuthStore();
-  const { profile, stats } = useAgentStore();
+  const { profile, stats, fetchProfile, fetchStats } = useAgentStore();
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchProfile();
+      fetchStats();
+    }, [fetchProfile, fetchStats])
+  );
 
   const handleLogout = async () => {
     await logout();
     router.replace('/(auth)/login');
   };
-
-  const menuItems = [
-    { icon: 'person-outline' as const, label: 'Edit Profile', onPress: () => {} },
-    { icon: 'key-outline' as const, label: 'Change Password', onPress: () => {} },
-    { icon: 'car-outline' as const, label: 'Vehicle Details', onPress: () => {} },
-    { icon: 'help-circle-outline' as const, label: 'Help & Support', onPress: () => {} },
-  ];
 
   return (
     <ScrollView style={styles.container}>
@@ -85,17 +85,6 @@ export default function ProfileScreen() {
         </Card>
       )}
 
-      {/* Menu Items */}
-      <View style={styles.menu}>
-        {menuItems.map((item, index) => (
-          <TouchableOpacity key={index} style={styles.menuItem} onPress={item.onPress}>
-            <Ionicons name={item.icon} size={24} color={Colors.textSecondary} />
-            <Text style={styles.menuLabel}>{item.label}</Text>
-            <Ionicons name="chevron-forward" size={20} color={Colors.textTertiary} />
-          </TouchableOpacity>
-        ))}
-      </View>
-
       {/* Logout */}
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={24} color={Colors.error} />
@@ -138,13 +127,6 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: Layout.font.md, fontWeight: '600', color: Colors.text, marginBottom: Layout.spacing.md },
   vehicleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Layout.spacing.sm },
   vehicleText: { fontSize: Layout.font.md, color: Colors.text, marginLeft: Layout.spacing.md },
-
-  menu: { marginTop: Layout.spacing.md, backgroundColor: Colors.background, marginHorizontal: Layout.padding.md, borderRadius: Layout.radius.lg },
-  menuItem: {
-    flexDirection: 'row', alignItems: 'center', padding: Layout.spacing.lg,
-    borderBottomWidth: 1, borderBottomColor: Colors.borderLight,
-  },
-  menuLabel: { flex: 1, fontSize: Layout.font.md, color: Colors.text, marginLeft: Layout.spacing.md },
 
   logoutButton: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
