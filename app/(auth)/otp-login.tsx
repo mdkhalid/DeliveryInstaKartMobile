@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,23 +7,33 @@ import { Input, Button } from '@/components/ui';
 import { Colors } from '@/constants/colors';
 import { Layout } from '@/constants/layout';
 
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export default function OtpLoginScreen() {
   const router = useRouter();
   const { sendOtp, verifyOtp, isLoading, error, clearError } = useAuthStore();
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setInterval(() => setResendIn((s) => s - 1), 1000);
+    return () => clearInterval(timer);
+  }, [resendIn]);
 
   const handleSendOtp = async () => {
-    if (!phone) return;
+    if (!phone || resendIn > 0) return;
     try {
       await sendOtp(phone);
       setOtpSent(true);
+      setResendIn(RESEND_COOLDOWN_SECONDS);
     } catch { /* error handled by store */ }
   };
 
   const handleVerifyOtp = async () => {
-    if (!otp) return;
+    if (otp.length !== 6) return;
     try {
       await verifyOtp(phone, otp);
       router.replace('/(main)');
@@ -47,6 +57,9 @@ export default function OtpLoginScreen() {
         {error && (
           <View style={styles.errorContainer}>
             <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity onPress={clearError} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="close" size={16} color={Colors.error} />
+            </TouchableOpacity>
           </View>
         )}
 
@@ -74,8 +87,14 @@ export default function OtpLoginScreen() {
               leftIcon={<Ionicons name="keypad-outline" size={20} color={Colors.textTertiary} />}
             />
             <Button title="Verify & Login" onPress={handleVerifyOtp} loading={isLoading} />
-            <TouchableOpacity onPress={handleSendOtp} style={styles.resendButton}>
-              <Text style={styles.resendText}>Resend OTP</Text>
+            <TouchableOpacity
+              onPress={handleSendOtp}
+              style={styles.resendButton}
+              disabled={resendIn > 0 || isLoading}
+            >
+              <Text style={[styles.resendText, resendIn > 0 && styles.resendTextDisabled]}>
+                {resendIn > 0 ? `Resend OTP in ${resendIn}s` : 'Resend OTP'}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -92,11 +111,13 @@ const styles = StyleSheet.create({
   title: { fontSize: Layout.font.xxl, fontWeight: '700', color: Colors.text },
   subtitle: { fontSize: Layout.font.md, color: Colors.textSecondary, marginTop: Layout.spacing.xs },
   errorContainer: {
+    flexDirection: 'row', alignItems: 'center',
     backgroundColor: Colors.errorLight, borderRadius: Layout.radius.md,
     padding: Layout.spacing.md, marginBottom: Layout.spacing.md,
   },
-  errorText: { fontSize: Layout.font.sm, color: Colors.error },
+  errorText: { flex: 1, fontSize: Layout.font.sm, color: Colors.error },
   form: { gap: Layout.spacing.md },
   resendButton: { alignItems: 'center', marginTop: Layout.spacing.lg },
   resendText: { fontSize: Layout.font.md, color: Colors.primary, fontWeight: '600' },
+  resendTextDisabled: { color: Colors.textTertiary },
 });

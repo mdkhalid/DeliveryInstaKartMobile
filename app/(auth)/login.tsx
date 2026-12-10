@@ -29,7 +29,7 @@ export default function LoginScreen() {
             <Ionicons name="cart" size={48} color={Colors.primary} />
           </View>
           <Text style={styles.title}>Welcome Back</Text>
-          <Text style={styles.subtitle}>Sign in to continue shopping</Text>
+          <Text style={styles.subtitle}>Sign in to start delivering</Text>
         </View>
 
         {error && (
@@ -61,21 +61,10 @@ export default function LoginScreen() {
             leftIcon={<Ionicons name="lock-closed-outline" size={20} color={Colors.textTertiary} />}
           />
 
-          <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')} style={styles.forgotButton}>
-            <Text style={styles.forgotText}>Forgot Password?</Text>
-          </TouchableOpacity>
-
           <Button title="Sign In" onPress={handleLogin} loading={isLoading} />
 
           <TouchableOpacity onPress={() => router.push('/(auth)/otp-login')} style={styles.otpButton}>
             <Text style={styles.otpText}>Login with OTP</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-            <Text style={styles.signupText}>Sign Up</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -99,11 +88,6 @@ const styles = StyleSheet.create({
   },
   errorText: { flex: 1, fontSize: Layout.font.sm, color: Colors.error, marginLeft: Layout.spacing.sm },
   form: { marginBottom: Layout.spacing.xl },
-  forgotButton: { alignSelf: 'flex-end', marginBottom: Layout.spacing.lg },
-  forgotText: { fontSize: Layout.font.sm, color: Colors.primary, fontWeight: '500' },
   otpButton: { alignItems: 'center', marginTop: Layout.spacing.lg },
   otpText: { fontSize: Layout.font.md, color: Colors.primary, fontWeight: '600' },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: Layout.spacing.xl },
-  footerText: { fontSize: Layout.font.md, color: Colors.textSecondary },
-  signupText: { fontSize: Layout.font.md, color: Colors.primary, fontWeight: '700' },
 });
