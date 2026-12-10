@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { authAPI, userAPI } from '@/lib/api';
-import { setTokens, clearTokens, setUserId } from '@/lib/storage';
+import { authAPI, userAPI, setOnUnauthorized } from '@/lib/api';
+import { disconnectSocket } from '@/lib/socket';
+import { setTokens, clearTokens, setUserId, getAccessToken } from '@/lib/storage';
 import { User } from '@/types';
 
 interface AuthState {
@@ -31,8 +32,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const { data } = await userAPI.getProfile();
       set({ user: data.data, isAuthenticated: true, isInitialized: true });
-    } catch {
-      set({ user: null, isAuthenticated: false, isInitialized: true });
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const hasToken = !!(await getAccessToken());
+      // Real auth failure (or no token at all) → logged out.
+      // Network/server errors → keep the session if we hold a token.
+      set({
+        user: null,
+        isAuthenticated: status === 401 || !hasToken ? false : true,
+        isInitialized: true,
+      });
     }
   },
 
@@ -81,6 +90,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     try { await authAPI.logout(); } catch { /* ignore */ }
     await clearTokens();
+    disconnectSocket();
     set({ user: null, isAuthenticated: false });
   },
 
@@ -106,3 +116,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+// Return the user to the login screen when the session cannot be recovered.
+setOnUnauthorized(() => {
+  useAuthStore.setState({ user: null, isAuthenticated: false, error: null });
+});

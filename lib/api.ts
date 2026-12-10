@@ -22,10 +22,18 @@ api.interceptors.request.use(
 
 // Response Interceptor (auto-refresh)
 let isRefreshing = false;
-let failedQueue: Array<{
+let failedQueue: {
   resolve: (token: string) => void;
   reject: (error: unknown) => void;
-}> = [];
+}[] = [];
+
+// Invoked when the session cannot be recovered (refresh failed).
+// Wired to the auth store so the user is returned to the login screen.
+let onUnauthorized: (() => void) | null = null;
+
+export function setOnUnauthorized(handler: () => void): void {
+  onUnauthorized = handler;
+}
 
 const processQueue = (error: unknown, token: string | null) => {
   failedQueue.forEach((prom) => {
@@ -64,10 +72,11 @@ api.interceptors.response.use(
         const refreshToken = await getRefreshToken();
         if (!refreshToken) throw new Error('No refresh token');
 
-        const { data } = await axios.post(`${ENV.API_BASE_URL}/auth/refresh`, null, {
-          withCredentials: true,
-          headers: { Cookie: `refreshToken=${refreshToken}` },
-        });
+        const { data } = await axios.post(
+          `${ENV.API_BASE_URL}/auth/refresh`,
+          { refreshToken },
+          { withCredentials: true }
+        );
 
         const newToken = data.data?.accessToken || data.accessToken;
         if (!newToken) throw new Error('No new access token');
@@ -82,6 +91,7 @@ api.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         await clearTokens();
+        onUnauthorized?.();
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
