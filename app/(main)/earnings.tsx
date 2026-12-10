@@ -86,7 +86,7 @@ function StatPill({
 }
 
 export default function EarningsScreen() {
-  const { stats, activity, fetchStats, fetchActivity } = useAgentStore();
+  const { stats, activity, fetchStats, fetchActivity, error } = useAgentStore();
   const [refreshing, setRefreshing] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState<Period>('week');
 
@@ -201,6 +201,15 @@ export default function EarningsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       ListHeaderComponent={
         <>
+          {/* ─── Error Banner ─── */}
+          {error && (
+            <TouchableOpacity style={styles.errorBanner} onPress={() => loadData()}>
+              <Ionicons name="alert-circle" size={16} color={Colors.error} />
+              <Text style={styles.errorBannerText}>{error}</Text>
+              <Text style={styles.errorRetry}>Tap to retry</Text>
+            </TouchableOpacity>
+          )}
+
           {/* ─── Period Selector ─── */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.periodScroll}>
             <View style={styles.periodSelector}>
@@ -546,6 +555,28 @@ const styles = StyleSheet.create({
   historyStatText: {
     fontSize: Layout.font.sm,
     color: Colors.textSecondary,
+  },
+
+  // Error banner
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Layout.spacing.sm,
+    backgroundColor: Colors.errorLight,
+    padding: Layout.spacing.md,
+    borderRadius: Layout.radius.md,
+    marginBottom: Layout.spacing.md,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: Layout.font.sm,
+    color: Colors.error,
+    fontWeight: '500',
+  },
+  errorRetry: {
+    fontSize: Layout.font.sm,
+    color: Colors.error,
+    fontWeight: '700',
   },
 
   // Empty state
